@@ -1,0 +1,95 @@
+
+pipeline {
+
+    agent any
+
+    tools {
+        jdk 'JDK17'
+        maven 'Maven3'
+    }
+
+    stages {
+
+        stage('Checkout from GitHub') {
+            steps {
+                git branch: 'main',
+                    url: 'https://github.com/YOUR_USERNAME/Devopscie2.git'
+            }
+        }
+
+        stage('Compile') {
+            steps {
+                script {
+                    if (isUnix()) {
+                        sh 'mvn clean compile'
+                    } else {
+                        bat 'mvn clean compile'
+                    }
+                }
+            }
+        }
+
+        stage('Run Unit Tests') {
+            steps {
+                script {
+                    if (isUnix()) {
+                        sh 'mvn test'
+                    } else {
+                        bat 'mvn test'
+                    }
+                }
+            }
+
+            post {
+                always {
+                    junit testResults:
+                        'target/surefire-reports/*.xml',
+                        allowEmptyResults: true
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                script {
+                    if (isUnix()) {
+                        sh 'mvn package'
+                    } else {
+                        bat 'mvn package'
+                    }
+                }
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                withSonarQubeEnv('SonarQubeServer') {
+                    script {
+                        if (isUnix()) {
+                            sh '''
+                            mvn sonar:sonar \
+                            -Dsonar.projectKey=Devopscie2 \
+                            -Dsonar.projectName=Devopscie2
+                            '''
+                        } else {
+                            bat '''
+                            mvn sonar:sonar -Dsonar.projectKey=Devopscie2 -Dsonar.projectName=Devopscie2
+                            '''
+                        }
+                    }
+                }
+            }
+        }
+
+    }
+
+    post {
+        success {
+            echo 'Devopscie2 Pipeline completed successfully!'
+        }
+
+        failure {
+            echo 'Devopscie2 Pipeline failed. Check the console output.'
+        }
+    }
+}
